@@ -87,8 +87,12 @@ async def start():
     await app.setup()
     bind_address = "0.0.0.0"
     await web.TCPSite(app, bind_address, PORT).start()
+    # Send the non-essential notification on startup, not after shutdown.
+    try:
+        await SafariBot.send_message(chat_id=LOG_CHANNEL, text=script.RESTART_TXT.format(temp.U_NAME, temp.B_NAME, today, time))
+    except Exception as exc:
+        logging.warning("Startup notification failed (%s). Check LOG_CHANNEL and bot access.", type(exc).__name__)
     await idle()
-    await SafariBot.send_message(chat_id=LOG_CHANNEL, text=script.RESTART_TXT.format(temp.U_NAME, temp.B_NAME, today, time))
 
 
 if __name__ == '__main__':
