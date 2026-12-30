@@ -1,25 +1,41 @@
 # This code has been modified by @Safaridev
 # Please do not remove this credit
+import logging
 from pyrogram import Client, filters, enums
 from database.users_chats_db import db
 from utils import temp
 from info import ADMINS, GROUP_VERIFY_LOGS
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
+logger = logging.getLogger(__name__)
 
-@Client.on_callback_query(filters.regex(r"^verify_group_"))
+
+@Client.on_callback_query(filters.regex(r"^verify_group_") & filters.user(ADMINS), group=-1)
 async def verify_group_callback(client, query):
+    try:
+        await _approve_group(client, query)
+    except Exception as exc:
+        logger.warning("Group approval failed: %s", type(exc).__name__)
+        try:
+            await query.answer("Group approval failed. Check the bot logs.", show_alert=True)
+        except Exception:
+            pass
+    finally:
+        query.stop_propagation()
+
+
+async def _approve_group(client, query):
     data = query.data.split("_")
     chat_id = int(data[2])  
     group_info = await db.get_chat(chat_id)
-    owner_id = group_info.get('owner_id', None)
-    user = await client.get_users(owner_id)
-    group_title = group_info.get('title', 'Unknown Group')
-    total = await client.get_chat_members_count(chat_id)
-    
     if not group_info:
         await query.answer("ɢʀᴏᴜᴘ ɴᴏᴛ ғᴏᴜɴᴅ!", show_alert=True)
         return
+    owner_id = group_info.get('owner_id', None)
+    user = await client.get_users(owner_id) if owner_id else None
+    group_title = group_info.get('title', 'Unknown Group')
+    total = await client.get_chat_members_count(chat_id)
+    
     if group_info.get('grp_link'):
         group_link = group_info['grp_link']
     else:
@@ -38,7 +54,7 @@ async def verify_group_callback(client, query):
     await query.answer("ᴛʜᴇ ɢʀᴏᴜᴘ ʜᴀs ʙᴇᴇɴ ᴠᴇʀɪғɪᴇᴅ ✅", show_alert=True)
 
     await query.message.edit_text(
-        f"𝑩𝒐𝒕: {temp.U_NAME}\n𝑮𝒓𝒐𝒖𝒑: <a href='{group_link}'>{group_title}</a>\n𝑰𝑫: {chat_id}\n𝑴𝒆𝒎𝒃𝒆𝒓𝒔: {total}\n𝑼𝒔𝒆𝒓: {user.mention}\n\nGʀᴏᴜᴘ Is Vᴇʀɪғɪᴇᴅ. ✅",
+        f"𝑩𝒐𝒕: {temp.U_NAME}\n𝑮𝒓𝒐𝒖𝒑: <a href='{group_link}'>{group_title}</a>\n𝑰𝑫: {chat_id}\n𝑴𝒆𝒎𝒃𝒆𝒓𝒔: {total}\n𝑼𝒔𝒆𝒓: {user.mention if user else 'Unknown owner'}\n\nGʀᴏᴜᴘ Is Vᴇʀɪғɪᴇᴅ. ✅",
         reply_markup=InlineKeyboardMarkup(
             [[InlineKeyboardButton("Rᴇᴊᴇᴄᴛ ⛔", callback_data=f"rejected_group_{chat_id}")]]
         )
@@ -47,18 +63,31 @@ async def verify_group_callback(client, query):
     if owner_id:
         await client.send_message(chat_id=owner_id, text=f"#𝐕𝐞𝐫𝐢𝐟𝐲𝐞𝐝_𝐆𝐫𝐨𝐮𝐩\n\nGʀᴏᴜᴘ Nᴀᴍᴇ: {group_title}\nIᴅ: {chat_id}\n\nCᴏɴɢʀᴀᴛᴜʟᴀᴛɪᴏɴs Gʀᴏᴜᴘ Is Vᴇʀɪғɪᴇᴅ. ✅.")
 
-@Client.on_callback_query(filters.regex(r"^rejected_group_"))
+@Client.on_callback_query(filters.regex(r"^rejected_group_") & filters.user(ADMINS), group=-1)
 async def rejected_group_callback(client, query):
+    try:
+        await _reject_group(client, query)
+    except Exception as exc:
+        logger.warning("Group rejection failed: %s", type(exc).__name__)
+        try:
+            await query.answer("Group rejection failed. Check the bot logs.", show_alert=True)
+        except Exception:
+            pass
+    finally:
+        query.stop_propagation()
+
+
+async def _reject_group(client, query):
     data = query.data.split("_")
     chat_id = int(data[2])
     group_info = await db.get_chat(chat_id)
-    owner_id = group_info.get('owner_id', None)
-    user = await client.get_users(owner_id)
-    group_title = group_info.get('title', 'Unknown Group')
-    total = await client.get_chat_members_count(chat_id)
     if not group_info:
         await query.answer("ɢʀᴏᴜᴘ ɴᴏᴛ ғᴏᴜɴᴅ!", show_alert=True)
         return
+    owner_id = group_info.get('owner_id', None)
+    user = await client.get_users(owner_id) if owner_id else None
+    group_title = group_info.get('title', 'Unknown Group')
+    total = await client.get_chat_members_count(chat_id)
     if group_info.get('grp_link'):
         group_link = group_info['grp_link']
     else:
@@ -74,7 +103,7 @@ async def rejected_group_callback(client, query):
     await db.reject_group(chat_id)
     await query.answer("ᴛʜᴇ ɢʀᴏᴜᴘ ʜᴀs ʙᴇᴇɴ ʀᴇᴊᴇᴄᴛᴇᴅ ❌", show_alert=True)
 
-    await query.message.edit_text(f"𝑩𝒐𝒕: {temp.U_NAME}\n𝑮𝒓𝒐𝒖𝒑: <a href={group_link}>{group_title}</a>\n𝑰𝑫: {chat_id}\n𝑴𝒆𝒎𝒃𝒆𝒓𝒔: {total}\n𝑼𝒔𝒆𝒓: {user.mention}</b>\n\nRᴇᴊᴇᴄᴛᴇᴅ Gʀᴏᴜᴘ ❌", reply_markup=InlineKeyboardMarkup(
+    await query.message.edit_text(f"𝑩𝒐𝒕: {temp.U_NAME}\n𝑮𝒓𝒐𝒖𝒑: <a href={group_link}>{group_title}</a>\n𝑰𝑫: {chat_id}\n𝑴𝒆𝒎𝒃𝒆𝒓𝒔: {total}\n𝑼𝒔𝒆𝒓: {user.mention if user else 'Unknown owner'}</b>\n\nRᴇᴊᴇᴄᴛᴇᴅ Gʀᴏᴜᴘ ❌", reply_markup=InlineKeyboardMarkup(
         [[InlineKeyboardButton("Tᴀᴘ Tᴏ Vᴇʀɪғʏ ✅", callback_data=f"verify_group_{chat_id}")]]
     ))
     if owner_id:
@@ -82,15 +111,29 @@ async def rejected_group_callback(client, query):
 
 
 # Verify command to initiate the group verification
-@Client.on_message(filters.group & filters.command("verify"))
+@Client.on_message(filters.group & filters.command("verify"), group=-1)
 async def grpp_verify(bot, message):
+    try:
+        if not message.from_user:
+            await message.reply_text("Send /verify from your own administrator account.")
+            return
+        await _request_group_verification(bot, message)
+    except Exception as exc:
+        logger.warning("Group verification request failed: %s", type(exc).__name__)
+        await message.reply_text("Unable to submit the verification request. Ask the bot administrator to check the approval log channel and bot permissions.")
+    finally:
+        message.stop_propagation()
+
+
+async def _request_group_verification(bot, message):
     user = await bot.get_chat_member(message.chat.id, message.from_user.id)
     total=await bot.get_chat_members_count(message.chat.id)
     owner_id = message.from_user.id
     group_link = message.chat.invite_link
     is_verified = await db.check_group_verification(message.chat.id)
     is_rejected = await db.rejected_group(message.chat.id)
-    owner=user.status in [enums.ChatMemberStatus.ADMINISTRATOR, enums.ChatMemberStatus.OWNER] or str(message.from_user.id) in ADMINS
+    owner = (user.status in [enums.ChatMemberStatus.ADMINISTRATOR, enums.ChatMemberStatus.OWNER]
+             or message.from_user.id in ADMINS or str(message.from_user.id) in ADMINS)
     if message.chat.username:
         group_link = f"https://t.me/{message.chat.username}"
     else:
