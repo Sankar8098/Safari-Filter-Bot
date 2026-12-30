@@ -315,9 +315,16 @@ def extract_user(message: Message) -> Union[int, str]:
     return (user_id, user_first_name)
          
 
-async def stream_site(link, grp_id):
+async def shortlink_enabled():
+    """Read the administrator's global switch from persistent settings."""
+    return (await db.get_setting('URL_SHORTENER_ENABLED', default=True)) is not False
+
+
+async def stream_site(link, grp_id=None):
+    if not await shortlink_enabled():
+        return link
     try:
-        settings = await get_settings(grp_id) if await get_settings(grp_id) else {}
+        settings = (await get_settings(int(grp_id)) or {}) if grp_id is not None else {}
         api_key, site_key = ('streamapi', 'streamsite')
         default_api, default_site = STREAM_API, STREAM_SITE
         
@@ -335,7 +342,9 @@ async def stream_site(link, grp_id):
         logger.error(e)
 
 async def get_shortlink(link, grp_id, is_second_shortener=False, is_third_shortener=False):
-    settings = await get_settings(grp_id) if await get_settings(grp_id) else {}
+    if not await shortlink_enabled():
+        return link
+    settings = (await get_settings(int(grp_id)) or {}) if grp_id is not None else {}
     if is_third_shortener:
         api_key, site_key = ('verify_api3', 'verify_3')
         default_api, default_site = VERIFY_API3, VERIFY_URL3
