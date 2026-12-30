@@ -214,8 +214,7 @@ Money heist S0E01
 
 ★ Mᴇssᴀɢᴇ <code>{}</code>"""
 
-    CAPTION = """
-<b>📂 Fɪʟᴇ ɴᴀᴍᴇ : <b>{file_name}</b>"""
+    CAPTION = """<b>@SK_MoviesOffl - {file_name}</b>"""
 
     IMDB_TEMPLATE_TXT = """
 <b>
